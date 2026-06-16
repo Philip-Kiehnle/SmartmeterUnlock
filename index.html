@@ -41,7 +41,7 @@
             
             // Prüfen, ob die Taschenlampe (torch) unterstützt wird
             const capabilities = track.getCapabilities();
-            if (capabilities.torch) {
+            if (capabilities.flash) {
                 statusText.innerText = "Bereit. Kamera und Licht unterstützt.";
                 statusText.style.color = "green";
                 btnOn.disabled = false;

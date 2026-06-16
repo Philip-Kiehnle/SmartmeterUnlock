@@ -3,102 +3,71 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Browser Taschenlampe</title>
+    <title>Kameralicht Steuerung</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            padding: 50px 20px;
-            background-color: #f0f0f0;
-        }
-        button {
-            font-size: 18px;
-            padding: 15px 30px;
-            margin: 10px;
-            cursor: pointer;
-            border: none;
-            border-radius: 5px;
-            color: white;
-        }
-        #btnOn { background-color: #4CAF50; }
-        #btnOff { background-color: #f44336; }
-        #status {
-            margin-top: 20px;
-            font-weight: bold;
-            color: #333;
-        }
+        body { font-family: sans-serif; text-align: center; padding: 20px; }
+        button { font-size: 16px; padding: 12px 24px; margin: 10px; cursor: pointer; }
+        #video { width: 100%; max-width: 400px; border: 1px solid #ccc; display: block; margin: 20px auto; }
+        #status { color: red; font-weight: bold; }
     </style>
 </head>
 <body>
 
-    <h1>Android Taschenlampen-Steuerung</h1>
-    <p>Testen Sie den Zugriff auf den Kamerablitz über den Browser.</p>
-
-    <button id="btnOn">Anschalten</button>
-    <button id="btnOff">Ausschalten</button>
-
-    <div id="status">Status: Bereit</div>
+    <h1>Kameralicht Steuerung</h1>
+    
+    <video id="video" autoplay playsinline muted></video>
+    
+    <div>
+        <button id="btnOn" disabled>Licht AN</button>
+        <button id="btnOff" disabled>Licht AUS</button>
+    </div>
+    
+    <p id="status">Kamera wird geladen...</p>
 
     <script>
-        let track = null;
-
+        const video = document.getElementById('video');
         const btnOn = document.getElementById('btnOn');
         const btnOff = document.getElementById('btnOff');
-        const statusDiv = document.getElementById('status');
+        const statusText = document.getElementById('status');
+        let track = null;
 
-        // Funktion zum Einschalten der Taschenlampe
-        btnOn.addEventListener('click', async () => {
-            try {
-                statusDiv.innerText = "Status: Kamera wird angefordert...";
-                
-                // Stream von der Rückkamera anfordern
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: { exact: "environment" } }
-                });
+        // 1. Kamera starten (Rückkamera erzwingen)
+        navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: "environment" } }
+        })
+        .then(stream => {
+            video.srcObject = stream;
+            track = stream.getVideoTracks()[0];
+            
+            // Prüfen, ob die Taschenlampe (torch) unterstützt wird
+            const capabilities = track.getCapabilities();
+            if (capabilities.torch) {
+                statusText.innerText = "Bereit. Kamera und Licht unterstützt.";
+                statusText.style.color = "green";
+                btnOn.disabled = false;
+                btnOff.disabled = false;
+            } else {
+                statusText.innerText = "Fehler: Gerät/Browser unterstützt kein Kameralicht.";
+            }
+        })
+        .catch(err => {
+            statusText.innerText = "Kamerazugriff verweigert oder keine Rückkamera gefunden.";
+            console.error(err);
+        });
 
-                // Den Videotrack isolieren
-                track = stream.getVideoTracks()[0];
-
-                // Prüfen, ob die Taschenlampe (torch) unterstützt wird
-                const capabilities = track.getCapabilities();
-                
-                if (!capabilities.torch) {
-                    statusDiv.innerText = "Fehler: Gerät unterstützt keine Taschenlampe im Browser.";
-                    track.stop();
-                    return;
-                }
-
-                // Taschenlampe aktivieren
-                await track.applyConstraints({
-                    advanced: [{ torch: true }]
-                });
-
-                statusDiv.innerText = "Status: Taschenlampe AN";
-
-            } catch (error) {
-                console.error(error);
-                statusDiv.innerText = "Fehler: " + error.message;
+        // 2. Licht einschalten
+        btnOn.addEventListener('click', () => {
+            if (track) {
+                track.applyConstraints({ advanced: [{ torch: true }] })
+                .catch(err => console.error("Fehler beim Einschalten:", err));
             }
         });
 
-        // Funktion zum Ausschalten der Taschenlampe
-        btnOff.addEventListener('click', async () => {
+        // 3. Licht ausschalten
+        btnOff.addEventListener('click', () => {
             if (track) {
-                try {
-                    // Taschenlampe deaktivieren
-                    await track.applyConstraints({
-                        advanced: [{ torch: false }]
-                    });
-                    
-                    // Kamerazugriff komplett beenden
-                    track.stop();
-                    track = null;
-                    statusDiv.innerText = "Status: Taschenlampe AUS";
-                } catch (error) {
-                    statusDiv.innerText = "Fehler beim Ausschalten: " + error.message;
-                }
-            } else {
-                statusDiv.innerText = "Status: Taschenlampe ist bereits aus.";
+                track.applyConstraints({ advanced: [{ torch: false }] })
+                .catch(err => console.error("Fehler beim Ausschalten:", err));
             }
         });
     </script>
